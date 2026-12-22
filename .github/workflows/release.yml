@@ -1,0 +1,57 @@
+name: Draft release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version number, such as 1.2.0
+        required: true
+        type: string
+      prerelease:
+        description: This is a prerelease
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      PRERELEASE: ${{ inputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # The notes list the commits since the last tag.
+
+      - name: Set the plugin's version
+        run: |
+          number='(0|[1-9][0-9]*)'
+          if ! [[ "$VERSION" =~ ^v?$number\.$number\.$number(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::\"$VERSION\" is not a version number. Use 1.2.0, or 1.2.0-beta.1."
+            exit 1
+          fi
+          version_info="VersionInfo(${BASH_REMATCH[1]}, ${BASH_REMATCH[2]}, ${BASH_REMATCH[3]},"
+          if gh release view "$VERSION" > /dev/null 2>&1 ||
+              git rev-parse --quiet --verify "refs/tags/$VERSION" > /dev/null; then
+            echo "::error::There already is a release, draft or tag named $VERSION."
+            exit 1
+          fi
+          sed -i -E "s/VersionInfo\([0-9]+, [0-9]+, [0-9]+,/$version_info/" cs_dev_updater/__init__.py
+          grep -F "$version_info" cs_dev_updater/__init__.py
+
+      - name: Package the plugin
+        run: zip -r "cs_dev_updater-$VERSION.zip" cs_dev_updater
+
+      - name: Create the draft release
+        run: |
+          # GitHub's generated notes only list pull requests, so add the commits.
+          previous=$(git describe --tags --abbrev=0 2> /dev/null || true)
+          echo "## Commits" > notes.md
+          git log --no-merges --format='- %s (%h)' "${previous:+$previous..}HEAD" >> notes.md
+          gh release create "$VERSION" "cs_dev_updater-$VERSION.zip" \
+            --draft --prerelease="$PRERELEASE" --title "$VERSION" --target "$GITHUB_SHA" \
+            --notes-file notes.md --generate-notes

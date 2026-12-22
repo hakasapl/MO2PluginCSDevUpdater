@@ -16,7 +16,9 @@ of `dev`.
 
 ## Install
 
-Copy the `cs_dev_updater` folder into Mod Organizer's `plugins` folder and restart Mod Organizer.
+Download `cs_dev_updater-<version>.zip` from the
+[releases page](https://github.com/hakasapl/MO2PluginCSDevUpdater/releases), extract the
+`cs_dev_updater` folder into Mod Organizer's `plugins` folder, and restart Mod Organizer.
 
 ## Use
 
