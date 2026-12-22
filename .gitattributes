@@ -1,0 +1,2 @@
+# cmd needs CRLF, so store it as it is for every way of downloading the file.
+*.bat -text
